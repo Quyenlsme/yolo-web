@@ -1,0 +1,21 @@
+# Moi truong ao va cache Python
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+# Node
+node_modules/
+dist/
+# Secret va cau hinh rieng tung may
+.env
+.env.local
+# File sinh ra
+backend/models/*
+!backend/models/.gitkeep
+*.pt
+*.onnx
+*_out.*
+# He dieu hanh, IDE
+.DS_Store
+.vscode/
+.idea/

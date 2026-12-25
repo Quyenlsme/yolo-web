@@ -1,0 +1,9 @@
+# Chỉ dùng để export mô hình (.pt -> .onnx), KHÔNG có trong image chạy thật.
+# pip ưu tiên bản "+cpu" (nhỏ hơn nhiều so với bản CUDA mặc định).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0
+torchvision==0.29.2
+ultralytics==8.4.254
+onnx==1.24.0
+onnxslim==0.1.101
+onnxruntime==1.32.0

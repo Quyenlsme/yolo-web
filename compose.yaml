@@ -1,0 +1,46 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        MODEL_NAME: ${MODEL_NAME:-yolo26n}
+    environment:
+      HOST: ${BACKEND_HOST:-0.0.0.0}
+      PORT: 8000
+      MAX_IMAGE_MB: ${MAX_IMAGE_MB:-10}
+      MAX_VIDEO_MB: ${MAX_VIDEO_MB:-20}
+      MAX_VIDEO_SECONDS: ${MAX_VIDEO_SECONDS:-10}
+      DEFAULT_CONF: ${DEFAULT_CONF:-0.25}
+      # Trình duyệt chỉ thấy một origin (nginx) nên không cần CORS.
+      ALLOWED_ORIGINS: ""
+    # "expose" chỉ là ghi chú: KHÔNG mở cổng ra máy host (khác với "ports").
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    networks: [appnet]
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    networks: [appnet]
+
+networks:
+  appnet:
+    driver: bridge
