@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 FE=${1:?Thiếu URL frontend}; BE=${2:?Thiếu URL backend}; IMG=${3:?Thiếu đường dẫn ảnh}
 FE=${FE%/}; BE=${BE%/}; FH=${FE#https://}; BH=${BE#https://}
 [ -f "$IMG" ] || { echo "Không thấy ảnh $IMG"; exit 1; }
-for c in dig tcpdump tshark curl; do command -v $c >/dev/null || { echo "Thiếu lệnh $c"; exit 1; }; done
+for c in dig tcpdump tshark editcap curl; do command -v $c >/dev/null || { echo "Thiếu lệnh $c"; exit 1; }; done
 OUT=network/bangchung-tuan3.txt
 TMP=$(mktemp -d)
 run() { echo; echo "\$ $*"; "$@" 2>&1; }
@@ -38,12 +38,16 @@ sudo -v || exit 1
 echo; echo "Đang bắt gói ..."
 F="port 53"; for ip in $(getent ahosts "$BH" | awk '{print $1}' | sort -u); do F="$F or (tcp port 443 and host $ip)"; done
 command -v resolvectl >/dev/null && sudo resolvectl flush-caches 2>/dev/null
-sudo timeout "${CAP:-40}" tcpdump -i any -U -w - "$F" 2>/dev/null | cat > "$TMP/raw.pcap" &
+RAW=/tmp/week3-$$.pcap
+sudo timeout "${CAP:-40}" tcpdump -i any -w "$RAW" "$F" &
 sleep 2
 CODE=$(curl -s -m 35 -o "$TMP/kq.json" -w '%{http_code}, tong %{time_total} s, da gui %{size_upload} B' -F "file=@$IMG" "$BE/api/detect/image")
 wait
 # Bỏ truy vấn DNS không liên quan để không lộ các trang khác bạn đang mở.
-tshark -r "$TMP/raw.pcap" -Y "dns.qry.name == \"$BH\" || tcp.port == 443" -F pcapng -w network/week3.pcapng 2>/dev/null
+sudo chmod a+r "$RAW"
+KEEP=$(tshark -r "$RAW" -Y "dns.qry.name == \"$BH\" || tcp.port == 443" -T fields -e frame.number)
+[ -n "$KEEP" ] && editcap -r -F pcapng "$RAW" network/week3.pcapng $(echo "$KEEP" | awk 'NR==1{s=p=$1;next} $1==p+1{p=$1;next} {print s"-"p; s=p=$1} END{print s"-"p}')
+sudo rm -f "$RAW"
 {
   echo; echo "=== CÂU 6: bắt gói (upload: $CODE)"
   python3 -c "import json;d=json.load(open('$TMP/kq.json'));print('processing_ms',d['processing_ms'],'| so doi tuong',d['count'])" 2>/dev/null

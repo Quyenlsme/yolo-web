@@ -5,7 +5,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 IMG=$(realpath "${1:?Thiếu đường dẫn ảnh, ví dụ: bash scripts/tuan2.sh ~/20203758_test.jpg}") || exit 1
 [ -f "$IMG" ] || { echo "Không thấy ảnh $IMG"; exit 1; }
-for c in docker tcpdump tshark curl; do command -v $c >/dev/null || { echo "Thiếu lệnh $c"; exit 1; }; done
+for c in docker tcpdump tshark editcap curl; do command -v $c >/dev/null || { echo "Thiếu lệnh $c"; exit 1; }; done
 OUT=network/bangchung-tuan2.txt
 WEB=http://localhost:8080
 run() { echo; echo "\$ $*"; "$@" 2>&1; }
@@ -44,12 +44,13 @@ BR=br-${NET:0:12}
 
 echo; echo "Đang bắt gói trên $BR ..."
 TMP=$(mktemp -d)
-# Ghi ra stdout rồi chuyển cho cat: tránh lỗi quyền khi tcpdump tự mở file.
-sudo timeout 12 tcpdump -i "$BR" -U -w - 2>/dev/null | cat > "$TMP/raw.pcap" &
+RAW=/tmp/week2-$$.pcap
+sudo timeout 12 tcpdump -i "$BR" -w "$RAW" &
 sleep 2
 CODE=$(curl -s -o "$TMP/kq.json" -w '%{http_code}' -F "file=@$IMG" "$WEB/api/detect/image")
 wait
-tshark -r "$TMP/raw.pcap" -Y 'tcp.port == 8000 || tcp.port == 80 || arp || dns' -F pcapng -w network/week2.pcapng 2>/dev/null
+sudo chmod a+r "$RAW" && editcap -F pcapng "$RAW" network/week2.pcapng
+sudo rm -f "$RAW"
 FPID=$(docker inspect -f '{{.State.Pid}}' "$(docker compose ps -q frontend)")
 sudo timeout 6 nsenter -t "$FPID" -n tcpdump -l -ni any udp > "$TMP/dns.txt" 2>/dev/null &
 sleep 2; docker compose exec -T frontend getent hosts backend >/dev/null; wait
