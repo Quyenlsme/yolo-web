@@ -4,23 +4,48 @@ Mỗi câu gồm lệnh đã chạy, bằng chứng (output hoặc ảnh) và c�
 
 ## Tuần 1
 
+Môi trường đo: Ubuntu, backend chạy trực tiếp bằng uvicorn ở cổng 8000, frontend chạy bằng Vite ở cổng 5173.
+
 ### Câu 1. HTTP request upload ảnh
 
 ```bash
-curl -v -F "file=@<MSSV>_test.jpg" http://localhost:8000/api/detect/image -o ketqua.json
+curl -sv -F "file=@20203758_test.jpg" http://localhost:8000/api/detect/image -o ketqua.json
 ss -ltnp | grep 8000
 ```
 
 **Bằng chứng**
 
-<dán output hoặc ảnh>
+```text
+* IPv6: ::1
+* IPv4: 127.0.0.1
+*   Trying [::1]:8000...
+* connect to ::1 port 8000 from ::1 port 37022 failed: Kết nối bị từ chối
+*   Trying 127.0.0.1:8000...
+* Established connection to localhost (127.0.0.1 port 8000) from 127.0.0.1 port 39998
+> POST /api/detect/image HTTP/1.1
+> Host: localhost:8000
+> User-Agent: curl/8.18.0
+> Accept: */*
+> Content-Length: 1910721
+> Content-Type: multipart/form-data; boundary=------------------------wh4VXiSw9PDE3wf6blwrjO
+> Expect: 100-continue
+< HTTP/1.1 100 Continue
+* upload completely sent off: 1910721 bytes
+< HTTP/1.1 200 OK
+< server: uvicorn
+< content-length: 4397295
+< content-type: application/json
+
+LISTEN 0  2048  127.0.0.1:8000  0.0.0.0:*  users:(("uvicorn",pid=10669,fd=15))
+```
 
 **Trả lời**
 
-- Dòng request: <điền>
-- Content-Type, vì sao là multipart/form-data, boundary để làm gì: <điền>
-- Content-Length và mã trạng thái: <điền>
-- Backend lắng nghe ở IP và cổng nào: <điền>
+- **Dòng request:** `POST /api/detect/image HTTP/1.1`, gồm phương thức, đường dẫn và phiên bản giao thức.
+- **Content-Type:** `multipart/form-data`, vì body có thể chở nhiều phần: file ảnh nhị phân và các trường văn bản như `conf`. Boundary là chuỗi đánh dấu chỗ bắt đầu và kết thúc của từng phần, nhờ đó server tách được file ra khỏi body.
+- **Content-Length:** 1 910 721 byte. Số này lớn hơn dung lượng ảnh một chút vì tính cả boundary và header của từng phần. Có thể thấy rõ ở câu 3: file đúng 12 000 000 byte tạo ra body 12 000 196 byte.
+- **Mã trạng thái:** `200 OK`. Mã `100 Continue` đứng trước là do body lớn: curl gửi header trước, chờ server đồng ý rồi mới gửi ảnh.
+- **Địa chỉ lắng nghe:** `127.0.0.1:8000`, tức chỉ loopback IPv4, nên máy khác trong mạng không gọi được. curl thử IPv6 `::1` trước và bị từ chối cũng vì lý do này. Phía client dùng cổng tạm 39998.
 
 ### Câu 2. Origin và CORS
 
@@ -30,48 +55,73 @@ ALLOWED_ORIGINS="" uvicorn app.main:app --port 8000   # tạm tắt CORS, rồi 
 
 **Bằng chứng**
 
-<dán output hoặc ảnh>
+![Lỗi CORS trong Console](network/images/cors-console.png)
+
+![Lỗi CORS trong tab Network](network/images/cors-network.png)
+
+Log của backend cùng lúc đó:
+
+```text
+rid=f9254bdb2a71 GET /api/config -> 200 (1 ms, body 0 B)
+rid=e7cd68b57524 OPTIONS /api/detect/image -> 405 (1 ms, body 0 B)
+```
 
 **Trả lời**
 
-- Vì sao là hai origin khác nhau: <điền>
-- Ảnh lỗi trong DevTools (Console và Network): <điền>
-- Vì sao server trả 200 mà trình duyệt vẫn báo lỗi: <điền>
-- GET /api/config và POST /api/detect/image bị chặn khác nhau thế nào: <điền>
+- **Vì sao là hai origin:** origin gồm giao thức, tên máy và cổng. Hai địa chỉ cùng `http` và `localhost` nhưng khác cổng (5173 và 8000), nên là hai origin khác nhau.
+- **Vì sao server trả 200 mà trình duyệt vẫn báo lỗi:** CORS do trình duyệt thực thi. Với `GET /api/config`, request vẫn tới server và được trả 200, nhưng response thiếu header `Access-Control-Allow-Origin`, nên trình duyệt không cho JavaScript đọc. curl không áp dụng CORS nên không gặp lỗi này.
+- **Vì sao POST bị chặn theo cách khác:** frontend gửi thêm header `X-Request-ID`, nên trình duyệt phải hỏi trước bằng request preflight `OPTIONS`. Khi tắt CORS, server trả 405 cho `OPTIONS`. Log không có dòng `POST` nào, tức là ảnh chưa hề được gửi.
 
 ### Câu 3. File không hợp lệ
 
 ```bash
 echo "xin chao" > gia.jpg
 head -c 12000000 /dev/zero > to.jpg
-curl -i -F "file=@gia.jpg" http://localhost:8000/api/detect/image
-curl -i -F "file=@to.jpg" http://localhost:8000/api/detect/image
+curl -si -F "file=@gia.jpg" http://localhost:8000/api/detect/image
+curl -si -F "file=@to.jpg" http://localhost:8000/api/detect/image
 ```
 
 **Bằng chứng**
 
-<dán output hoặc ảnh>
+```text
+HTTP/1.1 415 Unsupported Media Type
+{"detail":"Nội dung file không phải ảnh JPG/PNG."}
+
+HTTP/1.1 413 Request Entity Too Large
+{"detail":"File vượt giới hạn 10 MB."}
+```
+
+![Thông báo lỗi 415 trên giao diện](network/images/loi-415.png)
 
 **Trả lời**
 
-- Mã trả về cho từng file: <điền>
-- Vì sao chọn mã đó: <điền>
+- **File văn bản đổi đuôi thành `.jpg`: 415.** Backend kiểm tra nội dung thật thay vì tin đuôi file. Nội dung không thuộc kiểu được hỗ trợ, đúng nghĩa Unsupported Media Type.
+- **File 12 MB: 413.** Vấn đề nằm ở dung lượng, vượt giới hạn 10 MB, nên dùng mã dành riêng cho body quá lớn.
+- **Không dùng 400** cho hai trường hợp này vì 415 và 413 nói rõ nguyên nhân hơn. Ứng dụng dành 400 cho file rỗng hoặc ảnh bị hỏng. Sau cả hai lỗi, server vẫn xử lý request tiếp theo bình thường.
 
 ### Câu 4. Thời gian upload và thời gian xử lý
 
-```bash
-# Lấy processing_ms trong response
-```
-
 **Bằng chứng**
 
-<dán output hoặc ảnh>
+```text
+rid=41b92d365878 POST /api/detect/video -> 200 (11771 ms, body 5884304 B)
+Ảnh 4000x6000: processing_ms = 91.1 ms, 4 đối tượng
+```
+
+![Kết quả xử lý video](network/images/ket-qua-video.png)
 
 **Trả lời**
 
-- Phép tính cho 10 Mb/s và 100 Mb/s: <điền>
-- Thời gian YOLO đo được: <điền>
-- Phần nào chiếm nhiều thời gian hơn: <điền>
+Thời gian upload = dung lượng (bit) / tốc độ đường lên, bỏ qua trễ lan truyền và phần header:
+
+| File | Dung lượng | Đường lên 10 Mb/s | Đường lên 100 Mb/s |
+|---|---|---|---|
+| Video theo đề | 20 MB = 160 Mb | 16 s | 1,6 s |
+| Video đã đo | 5,88 MB = 47,1 Mb | 4,7 s | 0,47 s |
+
+- Với video đã đo, server mất khoảng 11,8 s cho cả request. Đây là số đo trên localhost nên thời gian truyền gần như bằng 0, phần lớn là YOLO xử lý từng khung hình.
+- Vì vậy phần xử lý lâu hơn phần upload ở cả hai tốc độ: khoảng 2,5 lần ở 10 Mb/s và 25 lần ở 100 Mb/s.
+- Kết luận này phụ thuộc vào video. Thời gian upload tăng theo số byte, còn thời gian xử lý tăng theo số khung hình. Video 20 MB nhưng ngắn có thể upload ở 10 Mb/s lâu hơn xử lý.
 
 ## Tuần 2
 
