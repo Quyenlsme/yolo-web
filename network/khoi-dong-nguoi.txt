@@ -1,0 +1,3 @@
+Lan 1: dns=0.113003 connect=0.148447 tls=0.205546 firstbyte=17.530024 total=17.530125 ma=200
+Lan 2: dns=0.010423 connect=0.045008 tls=0.095324 firstbyte=0.205681 total=0.205813 ma=200
+Lan 3: dns=0.011674 connect=0.046939 tls=0.091778 firstbyte=0.187674 total=0.187819 ma=200

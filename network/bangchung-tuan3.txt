@@ -1,0 +1,224 @@
+=== CÂU 4: khởi động nguội (DNS, TCP, TLS đã lấy hiệu)
+Lan 1        DNS 0.054 | TCP 0.096 | TLS 1.059 | cho server 18.034 | tong 19.244 s
+Lan 2        DNS 0.014 | TCP 0.266 | TLS 0.062 | cho server 0.134 | tong 0.477 s
+Lan 3        DNS 0.012 | TCP 0.067 | TLS 0.076 | cho server 0.120 | tong 0.274 s
+
+=== CÂU 1: DNS công khai
+
+$ dig yolo-20203758-web.onrender.com
+
+; <<>> DiG 9.20.24-1ubuntu0.5-Ubuntu <<>> yolo-20203758-web.onrender.com
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 50954
+;; flags: qr rd ra; QUERY: 1, ANSWER: 4, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 65494
+;; QUESTION SECTION:
+;yolo-20203758-web.onrender.com.	IN	A
+
+;; ANSWER SECTION:
+yolo-20203758-web.onrender.com.	377 IN	CNAME	gcp-us-west1-1.origin.onrender.com.
+gcp-us-west1-1.origin.onrender.com. 295	IN CNAME gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 183 IN A	216.24.57.16
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 183 IN A	216.24.57.18
+
+;; Query time: 61 msec
+;; SERVER: 127.0.0.53#53(127.0.0.53) (UDP)
+;; WHEN: Fri Dec 25 11:47:51 +07 2026
+;; MSG SIZE  rcvd: 194
+
+
+$ dig yolo-20203758.onrender.com
+
+; <<>> DiG 9.20.24-1ubuntu0.5-Ubuntu <<>> yolo-20203758.onrender.com
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 30864
+;; flags: qr rd ra; QUERY: 1, ANSWER: 4, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 65494
+;; QUESTION SECTION:
+;yolo-20203758.onrender.com.	IN	A
+
+;; ANSWER SECTION:
+yolo-20203758.onrender.com. 134	IN	CNAME	gcp-us-west1-1.origin.onrender.com.
+gcp-us-west1-1.origin.onrender.com. 134	IN CNAME gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 182 IN A	216.24.57.16
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 182 IN A	216.24.57.18
+
+;; Query time: 0 msec
+;; SERVER: 127.0.0.53#53(127.0.0.53) (UDP)
+;; WHEN: Fri Dec 25 11:47:51 +07 2026
+;; MSG SIZE  rcvd: 190
+
+
+$ dig +short -x 216.24.57.16
+ip-216-24-57-16.ingress.render.com.
+
+=== CÂU 2: TLS
+
+$ curl -sv https://yolo-20203758.onrender.com/health
+* Host yolo-20203758.onrender.com:443 was resolved.
+* IPv6: (none)
+* IPv4: 216.24.57.16, 216.24.57.18
+*   Trying 216.24.57.16:443...
+* ALPN: curl offers h2,http/1.1
+} [5 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+} [1581 bytes data]
+* SSL Trust Anchors:
+*   CAfile: /etc/ssl/certs/ca-certificates.crt
+*   CApath: /etc/ssl/certs
+{ [5 bytes data]
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+{ [1210 bytes data]
+* TLSv1.3 (IN), TLS change cipher, Change cipher spec (1):
+{ [1 bytes data]
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+{ [19 bytes data]
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+{ [2511 bytes data]
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):
+{ [79 bytes data]
+* TLSv1.3 (IN), TLS handshake, Finished (20):
+{ [52 bytes data]
+* TLSv1.3 (OUT), TLS change cipher, Change cipher spec (1):
+} [1 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Finished (20):
+} [52 bytes data]
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519MLKEM768 / id-ecPublicKey
+* ALPN: server accepted h2
+* Server certificate:
+*   subject: CN=onrender.com
+*   start date: Nov 19 21:53:13 2026 GMT
+*   expire date: Feb 17 22:53:10 2027 GMT
+*   issuer: C=US; O=Google Trust Services; CN=WE1
+*   Certificate level 0: Public key type EC/prime256v1 (256/128 Bits/secBits), signed using ecdsa-with-SHA256
+*   Certificate level 1: Public key type EC/prime256v1 (256/128 Bits/secBits), signed using ecdsa-with-SHA384
+*   Certificate level 2: Public key type EC/secp384r1 (384/192 Bits/secBits), signed using ecdsa-with-SHA384
+*   subjectAltName: "yolo-20203758.onrender.com" matches cert's "*.onrender.com"
+* SSL certificate verified via OpenSSL.
+* Established connection to yolo-20203758.onrender.com (216.24.57.16 port 443) from 172.20.10.6 port 37454 
+* using HTTP/2
+* [HTTP/2] [1] OPENED stream for https://yolo-20203758.onrender.com/health
+* [HTTP/2] [1] [:method: GET]
+* [HTTP/2] [1] [:scheme: https]
+* [HTTP/2] [1] [:authority: yolo-20203758.onrender.com]
+* [HTTP/2] [1] [:path: /health]
+* [HTTP/2] [1] [user-agent: curl/8.18.0]
+* [HTTP/2] [1] [accept: */*]
+} [5 bytes data]
+> GET /health HTTP/2
+> Host: yolo-20203758.onrender.com
+> User-Agent: curl/8.18.0
+> Accept: */*
+> 
+* Request completely sent off
+} [5 bytes data]
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+{ [230 bytes data]
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+{ [230 bytes data]
+< HTTP/2 200 
+< date: Fri, 25 Dec 2026 04:47:56 GMT
+< content-type: application/json
+< rndr-id: 12e63c68-7979-49cd
+< server: cloudflare
+< vary: Origin
+< vary: Accept-Encoding
+< x-render-origin-server: uvicorn
+< x-request-id: d45f45006b3e
+< cf-cache-status: DYNAMIC
+< cf-ray: a6f535e669b804ac-HKG
+< alt-svc: h3=":443"; ma=86400
+< 
+{ [5 bytes data]
+* Connection #0 to host yolo-20203758.onrender.com:443 left intact
+{"status":"ok","model":"yolo26n"}
+=== CÂU 3: preflight CORS
+
+$ curl -si -X OPTIONS -H Origin: https://yolo-20203758-web.onrender.com -H Access-Control-Request-Method: POST -H Access-Control-Request-Headers: x-request-id https://yolo-20203758.onrender.com/api/detect/image
+HTTP/2 200 
+date: Fri, 25 Dec 2026 04:47:56 GMT
+content-type: text/plain; charset=utf-8
+access-control-allow-headers: Accept, Accept-Language, Content-Language, Content-Type, X-Request-ID
+access-control-allow-methods: GET, POST
+access-control-allow-origin: https://yolo-20203758-web.onrender.com
+access-control-max-age: 600
+rndr-id: a1f2d7b6-1cfe-4641
+server: cloudflare
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+cf-cache-status: DYNAMIC
+cf-ray: a6f535e949bd786c-HKG
+alt-svc: h3=":443"; ma=86400
+
+OK
+--- origin lạ
+
+$ curl -si -H Origin: https://evil.example https://yolo-20203758.onrender.com/health
+HTTP/2 200 
+date: Fri, 25 Dec 2026 04:47:56 GMT
+content-type: application/json
+access-control-expose-headers: X-Request-ID
+rndr-id: 96bf0809-6163-431b
+server: cloudflare
+vary: Origin
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+x-request-id: de98b47569e3
+cf-cache-status: DYNAMIC
+cf-ray: a6f535ebd8495cbc-HKG
+alt-svc: h3=":443"; ma=86400
+
+{"status":"ok","model":"yolo26n"}
+
+=== CÂU 5: vượt giới hạn
+
+$ curl -si -m 90 -w \n[ma %{http_code}, %{time_total} s, da gui %{size_upload} B]\n -F file=@/tmp/tmp.CFXJqjEKVq/anh_12MB.jpg https://yolo-20203758.onrender.com/api/detect/image
+HTTP/2 413 
+date: Sat, 26 Dec 2026 02:34:54 GMT
+content-type: application/json
+rndr-id: 0b8641d2-b821-45ba
+server: cloudflare
+vary: Origin
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+x-request-id: 8c4eb0f349ee
+cf-cache-status: DYNAMIC
+cf-ray: a6fcafffcc728470-HKG
+alt-svc: h3=":443"; ma=86400
+
+{"detail":"File vượt giới hạn 10 MB."}
+[ma 413, 17.397950 s, da gui 12000202 B]
+
+$ curl -si -m 90 -w \n[ma %{http_code}, %{time_total} s]\n -F file=@/tmp/tmp.CFXJqjEKVq/video_15s.mp4 https://yolo-20203758.onrender.com/api/detect/video
+HTTP/2 422 
+date: Sat, 26 Dec 2026 02:34:55 GMT
+content-type: application/json
+cf-cache-status: DYNAMIC
+rndr-id: 5427d16c-a592-4504
+server: cloudflare
+vary: Origin
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+x-request-id: c0d61ab9650e
+cf-ray: a6fcb06fdf7f5162-HKG
+alt-svc: h3=":443"; ma=86400
+
+{"detail":"Video dài hơn giới hạn 5 giây."}
+[ma 422, 0.271095 s]
+
+$ curl -si -m 60 -w \n[ma %{http_code}, %{time_total} s, da gui %{size_upload} B]\n -F file=@/tmp/tmp.CFXJqjEKVq/video_23MB.mp4 https://yolo-20203758.onrender.com/api/detect/video
+
+[ma 000, 60.000409 s, da gui 21724961 B]
+
+=== CÂU 6: bắt gói (upload: 200, tong 3.173114 s, da gui 1910721 B)
+
+SNI trong ClientHello:
+
+Số lần thấy tên file ảnh dạng chữ thường: 0
