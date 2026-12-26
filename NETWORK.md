@@ -1,6 +1,6 @@
 # Phân tích mạng
 
-Mỗi câu gồm lệnh đã chạy, bằng chứng (output hoặc ảnh) và câu trả lời của nhóm. Ảnh để trong `network/images/`.
+Mỗi câu gồm lệnh đã chạy, bằng chứng (output hoặc ảnh) và câu trả lời. Ảnh để trong `network/images/`.
 
 ## Tuần 1
 
@@ -274,100 +274,171 @@ lo  127.0.0.11.53 > 127.0.0.1.39889: 1/0/0 A 172.18.0.2
 
 ## Tuần 3
 
+Bản cloud chạy trên Render: frontend `https://yolo-20203758-web.onrender.com`, backend `https://yolo-20203758.onrender.com`. Output đầy đủ nằm trong `network/bangchung-tuan3.txt`.
+
 ### Câu 1. DNS công khai
 
 ```bash
-dig <frontend>.onrender.com
-dig <backend>.onrender.com
-dig -x <IP trả về>
+dig yolo-20203758-web.onrender.com
+dig yolo-20203758.onrender.com
+dig +short -x 216.24.57.16
 ```
 
 **Bằng chứng**
 
-<dán output hoặc ảnh>
+```text
+yolo-20203758-web.onrender.com.  377  IN CNAME  gcp-us-west1-1.origin.onrender.com.
+gcp-us-west1-1.origin.onrender.com.  295  IN CNAME  gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.  183  IN A  216.24.57.16
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.  183  IN A  216.24.57.18
+
+yolo-20203758.onrender.com.  134  IN CNAME  gcp-us-west1-1.origin.onrender.com.
+(các bản ghi tiếp theo giống trên, cùng hai địa chỉ 216.24.57.16 và 216.24.57.18)
+
+216.24.57.16  ->  ip-216-24-57-16.ingress.render.com.
+```
 
 **Trả lời**
 
-- Loại bản ghi, TTL: <điền>
-- IP của container hay của proxy, dựa vào đâu: <điền>
+- **Loại bản ghi:** hai bản ghi CNAME nối tiếp nhau, sau đó là hai bản ghi A.
+- **TTL:** từ 134 đến 377 giây tùy bản ghi. Đây là thời gian còn lại trong cache của DNS server, nên giảm dần giữa các lần hỏi.
+- **Đây là IP của proxy, không phải của container:**
+  - Frontend là file tĩnh, backend là container Docker, nhưng cả hai trỏ về **cùng hai địa chỉ IP**. Proxy phân biệt chúng bằng tên miền trong SNI và header Host.
+  - Tên ngược của IP có chữ `ingress`, tức cổng vào của Render, và chuỗi CNAME đi qua `cdn.cloudflare.net`.
+  - Response có `server: cloudflare` cùng với `x-render-origin-server: uvicorn`: proxy đứng trước, uvicorn đứng sau.
+
+![Header của POST trên cloud](network/images/post-cloud.png)
 
 ### Câu 2. TLS
 
 ```bash
-curl -v https://<backend>.onrender.com/health
+curl -sv https://yolo-20203758.onrender.com/health
 ```
 
 **Bằng chứng**
 
-<dán output hoặc ảnh>
+```text
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519MLKEM768 / id-ecPublicKey
+* ALPN: server accepted h2
+*   subject: CN=onrender.com
+*   start date: Nov 19 21:53:13 2026 GMT
+*   expire date: Feb 17 22:53:10 2027 GMT
+*   issuer: C=US; O=Google Trust Services; CN=WE1
+*   subjectAltName: "yolo-20203758.onrender.com" matches cert's "*.onrender.com"
+```
 
 **Trả lời**
 
-- Phiên bản TLS, bộ mã: <điền>
-- Tổ chức cấp và thời hạn chứng chỉ: <điền>
-- ALPN: <điền>
-- Số RTT trước byte HTTP đầu tiên: <điền>
+| Mục | Giá trị |
+|---|---|
+| Phiên bản | TLS 1.3 |
+| Bộ mã | `TLS_AES_256_GCM_SHA384`, trao đổi khóa `X25519MLKEM768` |
+| Tổ chức cấp | Google Trust Services (WE1) |
+| Thời hạn | 19/11/2026 đến 17/02/2027, khoảng 90 ngày |
+| ALPN | `h2`, tức HTTP/2 |
+
+- Chứng chỉ cấp cho `*.onrender.com`, dùng chung cho nhiều dịch vụ, và do proxy trình ra. FastAPI không có chứng chỉ và chỉ nói HTTP.
+- **Số RTT trước khi gửi byte HTTP đầu tiên: 2 RTT**, gồm 1 RTT bắt tay TCP và 1 RTT bắt tay TLS 1.3, chưa tính DNS. Với TLS 1.2 sẽ là 3 RTT. Trong `week3.pcapng`, một RTT khoảng 35 ms (gói 9 đến gói 10).
 
 ### Câu 3. CORS trên cloud
 
-```bash
-# DevTools > Network, bật cột Method, tìm request OPTIONS
-```
-
 **Bằng chứng**
 
-<dán output hoặc ảnh>
+![Thứ tự preflight rồi POST](network/images/cloud-network.png)
+
+![Header của preflight](network/images/preflight-cloud.png)
+
+```text
+OPTIONS /api/detect/image  ->  HTTP/2 200
+access-control-allow-origin: https://yolo-20203758-web.onrender.com
+access-control-allow-methods: GET, POST
+access-control-allow-headers: Accept, Accept-Language, Content-Language, Content-Type, X-Request-ID
+access-control-max-age: 600
+```
 
 **Trả lời**
 
-- Vì sao trên cloud lại cần CORS: <điền>
-- Ảnh preflight OPTIONS và header Access-Control-*: <điền>
+- **Vì sao tuần 2 không cần mà tuần 3 lại cần:** ở tuần 2, nginx phục vụ cả trang web lẫn `/api/` trên cùng `http://localhost:8080`. Trên cloud, frontend và backend là hai dịch vụ ở hai tên miền khác nhau, tức khác origin, nên backend phải cho phép origin của frontend.
+- **Preflight:** trình duyệt gửi `OPTIONS` trước vì request có header tự đặt `X-Request-ID`. Bản thân `multipart/form-data` không gây ra preflight. Lần đo này preflight mất 346 ms; `max-age: 600` cho phép trình duyệt nhớ kết quả 10 phút.
+- **Chỉ mở cho đúng frontend:** thử gửi `Origin: https://evil.example`, server vẫn trả 200 nhưng không có `access-control-allow-origin`, nên trình duyệt sẽ không cho trang lạ đọc kết quả.
 
 ### Câu 4. Khởi động nguội
 
 ```bash
-curl -o /dev/null -s -w "%{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total}\n" https://<backend>.onrender.com/health
-# Chạy lần 1 sau khi để yên hơn 15 phút, lần 2 ngay sau đó
+curl -o /dev/null -s -w "dns=%{time_namelookup} connect=%{time_connect} tls=%{time_appconnect} firstbyte=%{time_starttransfer} total=%{time_total}\n" https://yolo-20203758.onrender.com/health
 ```
 
-**Bằng chứng**
+**Bằng chứng** (`network/khoi-dong-nguoi.txt`, đo sau khi dịch vụ đã ngủ)
 
-<dán output hoặc ảnh>
+```text
+Lan 1: dns=0.113003 connect=0.148447 tls=0.205546 firstbyte=17.530024 total=17.530125 ma=200
+Lan 2: dns=0.010423 connect=0.045008 tls=0.095324 firstbyte=0.205681 total=0.205813 ma=200
+Lan 3: dns=0.011674 connect=0.046939 tls=0.091778 firstbyte=0.187674 total=0.187819 ma=200
+```
 
 **Trả lời**
 
-- Bảng tách DNS, TCP, TLS, chờ server cho hai lần đo: <điền>
-- Khởi động nguội làm chậm giai đoạn nào: <điền>
+Các giá trị của curl là thời gian cộng dồn, nên phải lấy hiệu:
+
+| Giai đoạn | Lần 1 (ngủ) | Lần 2 | Lần 3 |
+|---|---|---|---|
+| DNS | 0,113 s | 0,010 s | 0,012 s |
+| TCP | 0,035 s | 0,035 s | 0,035 s |
+| TLS | 0,057 s | 0,050 s | 0,045 s |
+| **Chờ server** | **17,324 s** | 0,110 s | 0,096 s |
+| Tổng | 17,530 s | 0,206 s | 0,188 s |
+
+- **Khởi động nguội làm chậm giai đoạn chờ server.** TCP và TLS gần như không đổi, vì hai bước đó kết thúc ở proxy, vốn luôn chạy. Proxy giữ request lại cho đến khi container khởi động và nạp xong mô hình.
+- DNS lần 1 chậm hơn vì chưa có trong cache của máy.
+- Lần đo ngày 25/12 cho kết quả tương tự: chờ server 18,0 s ở lần đầu, 0,13 s ở lần sau.
 
 ### Câu 5. Vượt giới hạn trên cloud
 
-```bash
-curl -i -F "file=@video_25MB.mp4" https://<backend>.onrender.com/api/detect/video
-curl -i -F "file=@video_dai.mp4" https://<backend>.onrender.com/api/detect/video
-```
-
 **Bằng chứng**
 
-<dán output hoặc ảnh>
+```text
+Ảnh 12 MB   -> HTTP/2 413   {"detail":"File vượt giới hạn 10 MB."}
+               server: cloudflare, x-render-origin-server: uvicorn, x-request-id: 8c4eb0f349ee
+Video 15 s  -> HTTP/2 422   {"detail":"Video dài hơn giới hạn 5 giây."}
+               server: cloudflare, x-render-origin-server: uvicorn, x-request-id: c0d61ab9650e
+Video 23 MB -> mã 000, hết 60 s, đã gửi 21 724 961 B
+```
 
 **Trả lời**
 
-- Mã trạng thái từng trường hợp: <điền>
-- Do FastAPI hay proxy trả về, bằng chứng từ header, nội dung lỗi, log backend: <điền>
+- **Mã trạng thái:** 413 cho file quá nặng, 422 cho video quá dài.
+- **Do FastAPI trả về, không phải proxy.** Nội dung là JSON tiếng Việt do ứng dụng viết, có `x-request-id` do ứng dụng sinh ra và `x-render-origin-server: uvicorn`. Header `server: cloudflare` có ở mọi response vì response nào cũng đi qua proxy, nên không dùng riêng nó để kết luận được.
+- **Trường hợp 23 MB phát hiện một lỗi:** client không nhận được mã nào, dù khi chạy trực tiếp với uvicorn thì nhận 413. Phiên bản đầu của backend trả 413 ngay khi thấy `Content-Length` quá lớn mà không đọc body. Nguyên nhân nhiều khả năng là proxy vẫn chờ gửi hết body nên bị kẹt.
+- **Cách sửa:** backend đọc bỏ phần body rồi mới trả 413 (`guard_and_log` trong `backend/app/main.py`). Kết quả đo lại trên cloud sau khi sửa: <DÁN KẾT QUẢ ĐO LẠI>
 
 ### Câu 6. Bắt gói bản cloud
 
 ```bash
-sudo tcpdump -i any -w week3.pcapng "port 53 or port 443"
-# Lọc trong Wireshark: dns || tls.handshake.type == 1 || tls.handshake.type == 2
+sudo tcpdump -i any -w week3.pcap "port 53 or (tcp port 443 and host 216.24.57.16)"
+curl -F "file=@20203758_test.jpg" https://yolo-20203758.onrender.com/api/detect/image
 ```
 
-**Bằng chứng**
+**Bằng chứng:** file `network/week3.pcapng`, đã lọc chỉ giữ kết nối tới backend. Các gói chính:
 
-<dán output hoặc ảnh>
+| Gói số | Từ | Tới | Nội dung |
+|---|---|---|---|
+| 3 | 192.168.1.74 | 116.97.90.124:53 | Truy vấn DNS bản ghi A của `yolo-20203758.onrender.com` |
+| 5 | 116.97.90.124:53 | 192.168.1.74 | Trả lời: CNAME, CNAME, A 216.24.57.16 |
+| 9, 10, 11 | 192.168.1.74:60784 | 216.24.57.16:443 | Bắt tay TCP: SYN, SYN-ACK, ACK |
+| 12 | 192.168.1.74 | 216.24.57.16 | ClientHello, SNI `yolo-20203758.onrender.com` |
+| 14 | 216.24.57.16 | 192.168.1.74 | ServerHello, TLS 1.3 |
+| 16 trở đi | hai chiều | | Application Data đã mã hóa |
+
+Gói 1, 2, 6, 8 là truy vấn giữa ứng dụng và DNS cục bộ `127.0.0.53` của Ubuntu. Upload trả mã 200, mất 3,17 s.
 
 **Trả lời**
 
-- Truy vấn DNS, bắt tay TCP (số thứ tự gói): <điền>
-- ClientHello với SNI, ServerHello (số thứ tự gói): <điền>
-- So với week2.pcapng, người nghe lén còn thấy gì: <điền>
+| Thông tin | Tuần 2 (HTTP) | Tuần 3 (HTTPS) |
+|---|---|---|
+| IP, cổng, thời điểm, dung lượng | Thấy | Thấy (gửi khoảng 1,95 MB, nhận khoảng 4,5 MB) |
+| Tên miền | Thấy (header Host) | Thấy (truy vấn DNS và SNI) |
+| Phương thức, đường dẫn, header | Thấy | Không |
+| Ảnh, tên file, kết quả JSON | Thấy | Không |
+
+- Tìm chuỗi `20203758_test` trong `week2.pcapng` thì thấy, trong `week3.pcapng` thì không. Tên file ảnh vẫn được gửi đi nhưng nằm trong phần TLS đã mã hóa.
+- Người nghe lén vẫn biết máy này đang dùng dịch vụ nào, vào lúc nào và trao đổi bao nhiêu dữ liệu. DNS mã hóa và Encrypted ClientHello che được tên miền, nhưng không che được IP và dung lượng.

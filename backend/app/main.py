@@ -24,6 +24,7 @@ from .video import VideoRejected, process_video
 
 log = logging.getLogger("uvicorn.error")
 MB = 1024 * 1024
+DRAIN_LIMIT = 100 * MB  # body lớn hơn mức này thì từ chối ngay, không đọc
 RESULT_DIR = Path(tempfile.gettempdir()) / "yolo-results"
 video_slot = threading.Semaphore(1)  # mỗi lúc chỉ xử lý một video
 
@@ -43,7 +44,7 @@ app = FastAPI(title="YOLO Web API", version="1.0.0", lifespan=lifespan)
 
 @app.middleware("http")
 async def guard_and_log(request: Request, call_next):
-    """Chặn body quá lớn TRƯỚC khi đọc, và ghi log kèm X-Request-ID để lần theo request."""
+    """Chặn body quá lớn trước khi lưu vào bộ nhớ hay ổ đĩa, và ghi log kèm X-Request-ID để lần theo request."""
     raw_id = request.headers.get("x-request-id", "")
     request_id = raw_id if re.fullmatch(r"[\w-]{1,64}", raw_id) else uuid.uuid4().hex[:12]
     start = time.perf_counter()
@@ -52,6 +53,11 @@ async def guard_and_log(request: Request, call_next):
     if request.method == "POST" and not length.isdigit():
         response = JSONResponse({"detail": "Thiếu header Content-Length."}, 411)
     elif request.method == "POST" and int(length) > limit:
+        # Đọc bỏ phần body (không lưu lại) rồi mới trả lời. Nếu trả lời khi body chưa nhận hết,
+        # proxy trên cloud có thể kẹt ở việc gửi tiếp và client không nhận được mã 413.
+        if int(length) <= DRAIN_LIMIT:
+            async for _ in request.stream():
+                pass
         response = JSONResponse({"detail": "File vượt giới hạn kích thước."}, 413)
     else:
         response = await call_next(request)

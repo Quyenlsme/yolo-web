@@ -63,6 +63,13 @@ def test_image_over_limit_is_413(client):
     assert r.status_code == 413
 
 
+def test_body_over_global_limit_is_413(client):
+    big = b"\x00" * (int(config.MAX_VIDEO_MB * 1024 * 1024) + 2 * 1024 * 1024)
+    r = client.post("/api/detect/video", files={"file": ("a.mp4", big, "video/mp4")})
+    assert r.status_code == 413
+    assert "x-request-id" in r.headers
+
+
 def test_bad_conf_is_422(client, jpg):
     r = client.post("/api/detect/image", files={"file": ("a.jpg", jpg)}, data={"conf": "2"})
     assert r.status_code == 422

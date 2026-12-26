@@ -2,14 +2,17 @@
 
 Mini project học phần Mạng máy tính. Người dùng upload một ảnh hoặc video MP4 ngắn, backend chạy YOLO rồi trả về ảnh/video đã vẽ khung, nhãn và độ tin cậy.
 
-- Frontend: `<URL frontend>`
-- Health check backend: `<URL backend>/health`
+- Ứng dụng: https://yolo-20203758-web.onrender.com
+- Health check backend: https://yolo-20203758.onrender.com/health
+- Phân tích mạng: [NETWORK.md](NETWORK.md)
+
+Dịch vụ miễn phí ngủ khi không dùng, lần mở đầu có thể phải chờ khoảng 20 giây đến 1 phút.
 
 | Thành viên | MSSV | Phần việc |
 |---|---|---|
-| <họ tên> | <MSSV> | <phần việc> |
+| Phạm Lê Quyền | 20203758 | Toàn bộ project (làm cá nhân) |
 
-![Ảnh chụp màn hình](<đường dẫn ảnh>)
+![Ứng dụng chạy trên cloud](network/images/cloud-anh.png)
 
 ## Kiến trúc
 
@@ -19,19 +22,19 @@ Bản cloud (Render):
 flowchart LR
   U[Trình duyệt]
   DNS[DNS công khai]
-  GH[GitHub]
+  GH[GitHub, nhánh main]
+  P["Proxy Cloudflare và Render<br/>216.24.57.16, 216.24.57.18<br/>kết thúc TLS"]
   subgraph R[Render]
     S[Static site: React đã build]
-    P[Proxy của nền tảng: kết thúc TLS]
-    B[Backend FastAPI, 0.0.0.0:PORT]
+    B["Container backend, Singapore<br/>uvicorn + FastAPI, 0.0.0.0:PORT"]
     Y[YOLO ONNX, nạp một lần]
   end
-  U -- "DNS, UDP 53 (hoặc DoH, TCP 443)" --> DNS
-  U -- "HTTPS, TCP 443: HTML, JS, CSS" --> S
-  U -- "HTTPS, TCP 443: /api, /health" --> P
-  P -- "HTTP, TCP PORT (mặc định 10000)" --> B
+  U -- "DNS, UDP 53" --> DNS
+  U -- "HTTPS, TCP 443: trang web và /api" --> P
+  P -- "yolo-20203758-web" --> S
+  P -- "yolo-20203758: HTTP, TCP PORT" --> B
   B -- "gọi hàm, cùng tiến trình" --> Y
-  GH -- "HTTPS, TCP 443: deploy khi push main" --> R
+  GH -- "HTTPS, TCP 443: tự deploy khi push" --> R
 ```
 
 Bản Docker Compose trên máy:
@@ -54,7 +57,7 @@ Mô hình `yolo26n` của Ultralytics đã huấn luyện sẵn (80 lớp COCO),
 Cần Docker và Docker Compose. Lần build đầu tải PyTorch để export mô hình nên mất vài phút.
 
 ```bash
-git clone <URL repo> && cd <tên repo>
+git clone https://github.com/Quyenlsme/yolo-web && cd yolo-web
 cp .env.example .env
 docker compose up --build        # mở http://localhost:8080
 ```
@@ -86,6 +89,8 @@ npm run dev                                      # mở http://localhost:5173
 ```
 
 Chạy test: `cd backend && pytest -v`
+
+Thu lại bằng chứng mạng: `scripts/tuan2.sh` (Docker), `scripts/tuan3.sh` và `scripts/tuan3b.sh` (cloud).
 
 ## API
 
@@ -121,10 +126,12 @@ Chạy test: `cd backend && pytest -v`
 ## Triển khai lên Render
 
 1. **Backend**: New > Web Service, chọn repo. Language `Docker`, Branch `main`, Root Directory `backend`, Instance Type `Free`, Health Check Path `/health`, Auto-Deploy bật. Biến môi trường: `MAX_VIDEO_SECONDS=5`, `ALLOWED_ORIGINS` điền ở bước 3.
-2. **Frontend**: New > Static Site, cùng repo. Root Directory `frontend`, Build Command `npm ci && npm run build`, Publish Directory `dist`, biến `VITE_API_BASE_URL=https://<backend>.onrender.com`.
-3. Quay lại backend, đặt `ALLOWED_ORIGINS=https://<frontend>.onrender.com` (không có dấu `/` ở cuối) rồi deploy lại.
+2. **Frontend**: New > Static Site, cùng repo. Root Directory `frontend`, Build Command `npm ci && npm run build`, Publish Directory `dist`, biến `VITE_API_BASE_URL=https://yolo-20203758.onrender.com`.
+3. Quay lại backend, đặt `ALLOWED_ORIGINS=https://yolo-20203758-web.onrender.com` (không có dấu `/` ở cuối) rồi deploy lại.
 
 Ứng dụng này không dùng secret nào. Nếu sau này có, đặt trong mục Environment của backend. Không đặt vào biến `VITE_*`, vì các biến này nằm trong mã JavaScript gửi tới trình duyệt.
+
+Render tự deploy khi có commit mới trên `main`. Mỗi service chỉ deploy khi file trong Root Directory của nó thay đổi.
 
 **Quay lại phiên bản cũ:** trên dashboard, mở service, chọn bản deploy chạy tốt gần nhất và bấm Rollback. Rollback chỉ đổi bản đang chạy, nên cần sửa lỗi trong mã bằng `git revert <commit>` rồi push lên `main`.
 
@@ -135,18 +142,35 @@ Chạy test: `cd backend && pytest -v`
 - Video được thu về cạnh dài 640 px và nhận diện ở cỡ 320 để chạy kịp trên CPU, nên dễ bỏ sót vật nhỏ. Mỗi lúc chỉ xử lý một video.
 - Bảng đếm của video tính số lượt phát hiện theo khung hình, không phải số vật thể khác nhau.
 - Kết quả của mô hình không chắc chắn, có thể nhầm hoặc bỏ sót.
-- Số đo thực tế của nhóm trên cloud: <thời gian upload, thời gian xử lý ảnh, thời gian xử lý video, RAM>
+- Mô hình nano bỏ sót người bị che: trong ảnh ở đầu trang, hai người đi sát nhau chỉ được nhận là một `person`.
+
+Số đo thực tế:
+
+| Trường hợp | Upload | YOLO xử lý | Tổng |
+|---|---|---|---|
+| Cloud, ảnh 4000 × 6000, 1,9 MB | 0,41 s | 0,49 s | 2,95 s |
+| Cloud, video 4 s, 60 khung hình | 0,61 s | 12,14 s | 13,23 s |
+| Cloud, `/health` khi dịch vụ đang ngủ | | | 17,53 s |
+| Cloud, `/health` khi dịch vụ đang chạy | | | 0,19 đến 0,21 s |
+| Máy cá nhân, cùng ảnh 4000 × 6000 | | 0,09 s | |
+
+RAM của container backend trên máy cá nhân: khoảng 113 MB.
 
 ## Hướng cải tiến
 
-- <điền hướng cải tiến của nhóm>
+- Thu nhỏ ảnh ở trình duyệt trước khi upload. YOLO chỉ dùng ảnh cạnh dài 640 px, nên gửi ảnh 24 megapixel là lãng phí cả đường truyền lẫn CPU.
+- Trả ảnh kết quả qua URL thay vì base64 trong JSON, vì base64 làm dữ liệu tăng khoảng 33%.
+- Xử lý video qua hàng đợi và báo tiến độ, để trình duyệt không phải giữ một request dài.
 
 ## Sử dụng AI
 
-Bộ khung mã nguồn và bản nháp tài liệu được tạo với sự hỗ trợ của Claude (Anthropic). Phần nhóm tự làm, tự sửa: <mô tả cụ thể>. Ảnh, output lệnh và file bắt gói trong `NETWORK.md` là do nhóm tự đo.
+Project dùng Claude (Anthropic) với mức độ như sau:
+
+- **AI viết:** mã nguồn backend, frontend, test, Dockerfile, Compose, các script trong `scripts/`, bản nháp README và bản nháp câu trả lời trong `NETWORK.md` dựa trên số liệu đo được. AI cũng hướng dẫn từng bước cài đặt và triển khai.
+- **Tự thực hiện:** cài môi trường, build và chạy ứng dụng, chạy các lệnh đo, tạo lỗi CORS và chụp DevTools, bắt gói bằng tcpdump, tạo repo GitHub, triển khai và cấu hình trên Render, đọc lại và kiểm tra nội dung. Toàn bộ ảnh chụp, output và file pcapng được đo trên máy và dịch vụ của tôi.
 
 ## Tự đánh giá cá nhân
 
-### <Họ tên, MSSV>
+### Phạm Lê Quyền, 20203758
 
 <Khoảng nửa trang: đã làm gì, học được gì>
