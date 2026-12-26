@@ -133,6 +133,8 @@ Thu lại bằng chứng mạng: `scripts/tuan2.sh` (Docker), `scripts/tuan3.sh`
 
 Render tự deploy khi có commit mới trên `main`. Mỗi service chỉ deploy khi file trong Root Directory của nó thay đổi.
 
+![Render tự deploy khi có commit mới](network/images/render-autodeploy.png)
+
 **Quay lại phiên bản cũ:** trên dashboard, mở service, chọn bản deploy chạy tốt gần nhất và bấm Rollback. Rollback chỉ đổi bản đang chạy, nên cần sửa lỗi trong mã bằng `git revert <commit>` rồi push lên `main`.
 
 ## Giới hạn

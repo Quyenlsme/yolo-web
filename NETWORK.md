@@ -409,7 +409,7 @@ Video 23 MB -> mã 000, hết 60 s, đã gửi 21 724 961 B
 - **Mã trạng thái:** 413 cho file quá nặng, 422 cho video quá dài.
 - **Do FastAPI trả về, không phải proxy.** Nội dung là JSON tiếng Việt do ứng dụng viết, có `x-request-id` do ứng dụng sinh ra và `x-render-origin-server: uvicorn`. Header `server: cloudflare` có ở mọi response vì response nào cũng đi qua proxy, nên không dùng riêng nó để kết luận được.
 - **Trường hợp 23 MB phát hiện một lỗi:** client không nhận được mã nào, dù khi chạy trực tiếp với uvicorn thì nhận 413. Phiên bản đầu của backend trả 413 ngay khi thấy `Content-Length` quá lớn mà không đọc body. Nguyên nhân nhiều khả năng là proxy vẫn chờ gửi hết body nên bị kẹt.
-- **Cách sửa:** backend đọc bỏ phần body rồi mới trả 413 (`guard_and_log` trong `backend/app/main.py`). Kết quả đo lại trên cloud sau khi sửa: <DÁN KẾT QUẢ ĐO LẠI>
+- **Cách sửa:** backend đọc bỏ phần body rồi mới trả 413 (`guard_and_log` trong `backend/app/main.py`). Kết quả đo lại trên cloud sau khi sửa: mã 413 sau 10,13 s, đã gửi đủ 23 000 210 B, nội dung `{"detail":"File vượt giới hạn kích thước."}`.
 
 ### Câu 6. Bắt gói bản cloud
 
