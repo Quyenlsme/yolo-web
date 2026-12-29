@@ -175,4 +175,12 @@ Project dùng Claude (Anthropic) với mức độ như sau:
 
 ### Phạm Lê Quyền, 20203758
 
-<Khoảng nửa trang: đã làm gì, học được gì>
+Em làm project này một mình. Phần mã nguồn chủ yếu do AI viết, còn em cài môi trường trên Ubuntu, chạy ứng dụng, đo, bắt gói và đưa hai dịch vụ lên Render.
+
+Đo và bắt gói bản cloud là phần mất nhiều thời gian nhất. Mỗi lần đo khởi động nguội, em phải để dịch vụ nghỉ hơn 15 phút cho nó ngủ hẳn. Có lần DNS không phân giải được tên miền nên lần đo đó phải bỏ, và việc đo kéo sang hôm sau. Lúc chạy bằng Docker, file bắt gói cũng không được tạo trong lần đầu và em phải chạy lại tcpdump bằng tay.
+
+Lỗi khó hiểu nhất là khi gửi file 23 MB lên cloud. Trên máy, file quá lớn vẫn nhận mã 413, còn trên cloud thì chờ hết 60 giây không có phản hồi. Khác biệt nằm ở proxy đứng giữa. Sau khi sửa backend để đọc hết body rồi mới trả lời, em đo lại và nhận được 413 sau 10,13 giây.
+
+Về mạng, em hiểu rõ hơn hai điều. Khi có lỗi CORS, server vẫn có thể đã trả 200, và chính trình duyệt là bên chặn. Container báo healthy cũng chưa chắc container khác gọi được, vì health check chạy bên trong container đó.
+
+Phần em cần tìm hiểu thêm là bên trong mô hình YOLO, nhất là bước lọc các khung trùng nhau (NMS). Project này tập trung vào đường đi của request nên em chưa đi sâu vào phần đó.

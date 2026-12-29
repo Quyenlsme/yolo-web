@@ -268,7 +268,7 @@ lo  127.0.0.11.53 > 127.0.0.1.39889: 1/0/0 A 172.18.0.2
 **Trả lời**
 
 - **DNS:** không có gói DNS nào trên bridge. DNS server `127.0.0.11` nằm trên loopback của chính container nên truy vấn không đi ra bridge, và nginx đã phân giải tên `backend` từ lúc khởi động. Muốn thấy truy vấn phải bắt gói bên trong container.
-- **Có hai kết nối TCP riêng:** client với nginx (cổng 80) và nginx với backend (cổng 8000). nginx nhận gần trọn ảnh rồi mới mở kết nối thứ hai (gói 115). Đây là đặc điểm của reverse proxy.
+- **Có hai kết nối TCP riêng:** client với nginx (cổng 80) và nginx với backend (cổng 8000). nginx nhận xong ảnh (gói 112) rồi mới mở kết nối thứ hai (gói 115). Đây là đặc điểm của reverse proxy.
 - **Thời gian:** từ gói POST tới backend (0,015 s) đến khi nhận xong response (0,350 s) là khoảng 0,335 s, gồm giải mã ảnh, YOLO và nén ảnh kết quả.
 - **HTTP không mã hóa:** trong file đọc được cả ảnh, JSON và tên file `20203758_test.jpg`. Đây là điểm so sánh với bản HTTPS ở Tuần 3.
 
