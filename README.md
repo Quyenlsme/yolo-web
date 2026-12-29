@@ -175,7 +175,7 @@ Project dùng Claude (Anthropic) với mức độ như sau:
 
 ### Phạm Lê Quyền, 20203758
 
-Em làm project này một mình. Phần mã nguồn chủ yếu do AI viết, còn em cài môi trường trên Ubuntu, chạy ứng dụng, đo, bắt gói và đưa hai dịch vụ lên Render.
+Phần mã nguồn chủ yếu do AI viết, còn em cài môi trường trên Ubuntu, chạy ứng dụng, đo, bắt gói và đưa hai dịch vụ lên Render.
 
 Đo và bắt gói bản cloud là phần mất nhiều thời gian nhất. Mỗi lần đo khởi động nguội, em phải để dịch vụ nghỉ hơn 15 phút cho nó ngủ hẳn. Có lần DNS không phân giải được tên miền nên lần đo đó phải bỏ, và việc đo kéo sang hôm sau. Lúc chạy bằng Docker, file bắt gói cũng không được tạo trong lần đầu và em phải chạy lại tcpdump bằng tay.
 
